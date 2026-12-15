@@ -1,14 +1,15 @@
-FROM python:3.11.8
+FROM python:3.11.8 AS base
 USER root
 
 ## Build Args
 ARG PROJ_NAME=project
+ARG PROJ_REPO_NAME={{project_repo_directory}}
 ARG ARCHES_PATH=./arches
-ARG APP_PATH=./arches_he_descriptors
 ARG DOCKER_PATH=./docker
 
 ## Setting default environment variables
 ENV ARCHES_PROJECT=$PROJ_NAME
+ENV ARCHES_PROJECT_REPO_DIRECTORY=$PROJ_REPO_NAME
 ENV WEB_ROOT=/web_root
 ENV APP_ROOT=${WEB_ROOT}/${ARCHES_PROJECT}
 ENV PKG_ROOT=${APP_ROOT}_package
@@ -17,7 +18,7 @@ ENV DATA_ROOT=${APP_ROOT}_data
 ENV ARCHES_ROOT=${WEB_ROOT}/arches
 ENV WHEELS=/wheels
 ENV PYTHONUNBUFFERED=1
-ENV NODE_VERSION 20.14.0
+ENV NODE_VERSION 26.14.0
 
 RUN apt-get update && apt-get install -y make software-properties-common
 
@@ -108,3 +109,26 @@ CMD ["run_arches"]
 
 # Expose port 8000
 EXPOSE 8000
+
+# Dev stage: extends base and installs the Arches project package.
+# This stage is used by docker-compose.yml for the dev server.
+# Requires the project directory to exist on disk (i.e. act init must have been run first).
+FROM base AS dev
+
+# Re-declare build args — ARGs do not persist across stages
+ARG PROJ_NAME=project
+ARG PROJ_REPO_NAME={{project_repo_directory}}
+
+# Copy the project source from the build context (workspace root)
+COPY ${PROJ_REPO_NAME}/ ${WEB_ROOT}/${PROJ_NAME}/
+
+# Install the project as an editable package so Django can import it
+RUN pip install -e ${WEB_ROOT}/${PROJ_NAME}
+
+# By default we resintall arches from ARCHES_ROOT to allow debug and development of Arches.
+# If you comment this out, you'll install what meets the version requirements of the project package.
+WORKDIR ${ARCHES_ROOT}
+RUN pip install -e '.[dev]'
+
+# Set default workdir
+WORKDIR ${WEB_ROOT}
