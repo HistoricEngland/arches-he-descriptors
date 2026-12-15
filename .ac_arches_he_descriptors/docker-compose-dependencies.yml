@@ -1,17 +1,17 @@
 
 services:
-    nginx-archeshedescriptors:
-      container_name: nginx-archeshedescriptors
+    nginx-arches-he-descriptors-85680:
+      container_name: nginx-arches-he-descriptors-85680
       image: nginx:latest
       ports:
         - "8080:80"
       volumes:
         - ./docker/nginx-config/default.conf:/etc/nginx/conf.d/default.conf
       networks:
-        - archeshedescriptors-network
+        - arches-he-descriptors-85680-network
 
-    db-archeshedescriptors:
-      container_name: db-archeshedescriptors
+    db-arches-he-descriptors-85680:
+      container_name: db-arches-he-descriptors-85680
       image: postgis/postgis:14-3.2
       volumes:
         - postgres-data:/var/lib/postgresql/data
@@ -22,10 +22,10 @@ services:
       env_file: 
         - ./docker/env_file.env
       networks:
-        - archeshedescriptors-network
+        - arches-he-descriptors-85680-network
 
-    elasticsearch-archeshedescriptors:
-      container_name: elasticsearch-archeshedescriptors
+    elasticsearch-arches-he-descriptors-85680:
+      container_name: elasticsearch-arches-he-descriptors-85680
       image: docker.elastic.co/elasticsearch/elasticsearch:8.10.4
       volumes:
         #- ../../elasticsearch_data_arches_he_descriptors:/usr/share/elasticsearch/data
@@ -36,10 +36,10 @@ services:
       env_file: 
         - ./docker/env_file.env
       networks:
-        - archeshedescriptors-network
+        - arches-he-descriptors-85680-network
 
-    rabbitmq-archeshedescriptors:
-      container_name: rabbitmq-archeshedescriptors
+    rabbitmq-arches-he-descriptors-85680:
+      container_name: rabbitmq-arches-he-descriptors-85680
       image: rabbitmq:3.12.6-management
       hostname: my-rabbit
       volumes:
@@ -49,40 +49,40 @@ services:
         - 5673:5672
         - 15673:15672
       networks:
-        - archeshedescriptors-network
+        - arches-he-descriptors-85680-network
 
-    #pg-feat-archeshedescriptors:
-    #  container_name: pg-feat-archeshedescriptors
+    #pg-feat-arches-he-descriptors-85680:
+    #  container_name: pg-feat-arches-he-descriptors-85680
     #  image: pramsey/pg_featureserv
     #  volumes:
     #    - ../../pg_featureserv_config_arches_he_descriptors:/config
     #  environment:
-    #    - DATABASE_URL=postgresql://arches_spatial_views:arches_spatial_views@db-archeshedescriptors:5432/arches_he_descriptors
+    #    - DATABASE_URL=postgresql://arches_spatial_views:arches_spatial_views@db-arches-he-descriptors-85680:5432/arches_he_descriptors
     #  ports:
     #    - 9000:9000
     #  depends_on:
-    #    - db-archeshedescriptors
+    #    - db-arches-he-descriptors-85680
     #  networks:
-    #    - archeshedescriptors-network
+    #    - arches-he-descriptors-85680-network
     
-    #pg-tile-archeshedescriptors:
-    #  container_name: pg-tile-archeshedescriptors
+    #pg-tile-arches-he-descriptors-85680:
+    #  container_name: pg-tile-arches-he-descriptors-85680
     #  image: pramsey/pg_tileserv
     #  volumes:
     #    - ../../pg_tileserv_config_arches_he_descriptors:/config
     #  environment:
-    #    - DATABASE_URL=postgresql://arches_spatial_views:arches_spatial_views@db-archeshedescriptors:5432/arches_he_descriptors
+    #    - DATABASE_URL=postgresql://arches_spatial_views:arches_spatial_views@db-arches-he-descriptors-85680:5432/arches_he_descriptors
     #  ports:
     #    - 7800:7800
     #  depends_on:
-    #    - db-archeshedescriptors
+    #    - db-arches-he-descriptors-85680
     #  networks:
-    #    - archeshedescriptors-network
+    #    - arches-he-descriptors-85680-network
 
 
 networks:
-  archeshedescriptors-network:
-    name: archeshedescriptors-network
+  arches-he-descriptors-85680-network:
+    name: arches-he-descriptors-85680-network
     driver: bridge
 
 volumes:
