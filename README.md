@@ -141,36 +141,22 @@ The registered endpoints are documented in the
 
 ### 4. Run database migrations
 
-Run the following command to apply any database migrations required by this app:
+Run the following command to create the configuration table and register the
+**Arches HE Descriptors** function. Existing registrations are preserved:
 
 ```bash
 python manage.py migrate
 ```
 
-### 5. Register the function
+### 5. Verify function registration
 
 ```bash
-python manage.py fn register --source /path/to/arches_he_descriptors/arches_he_descriptors/functions/arches_he_descriptors.py
 python manage.py fn list
 ```
 
-Adjust the registration path to the checkout or installed package. If you
-installed the package via pip, you can locate and register the function in one
-step using the host project's Python environment:
-
-```bash
-FUNCTION_SOURCE="$(python -c 'from pathlib import Path; import arches_he_descriptors; print(Path(arches_he_descriptors.__file__).resolve().parent / "functions" / "arches_he_descriptors.py")')" &&
-python manage.py fn register --source "$FUNCTION_SOURCE"
-```
-
-In this repository's application container, the checkout path is:
-
-```bash
-python manage.py fn register --source /web_root/arches_he_descriptors/arches_he_descriptors/functions/arches_he_descriptors.py
-```
-
-Migrations create the configuration table; they do not register the Arches
-function. Confirm that **Arches HE Descriptors** appears in the function list.
+Confirm that **Arches HE Descriptors** appears in the function list. Manual
+registration is not required. Rolling back the registration migration leaves
+the function in place to protect existing graph assignments.
 
 
 ### 6. Install and build front-end dependencies
@@ -291,8 +277,8 @@ volumes:
 ```
 
 The source path is relative to the compose file. Rebuild the image after changing
-its installation steps, then run migrations and function registration inside the
-host application container as described above.
+its installation steps, then run migrations and verify function registration
+inside the host application container as described above.
 
 ## Developing this repository
 
