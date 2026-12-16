@@ -4,7 +4,7 @@ from collections import defaultdict
 from typing import Optional, Dict, Any, List
 from uuid import UUID
 
-from arches_he_descriptors.arches_he_descriptors.tests import settings
+from arches.app.models.system_settings import settings
 from .engine import DisplayDescriptorEngine, OperationType
 from .schema import (
     DisplayDescriptorConfig,
