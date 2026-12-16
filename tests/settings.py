@@ -4,7 +4,7 @@ from pathlib import Path
 
 from arches_he_descriptors.settings import *
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "arches"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "arches"))
 
 DATABASES = {
     **DATABASES,

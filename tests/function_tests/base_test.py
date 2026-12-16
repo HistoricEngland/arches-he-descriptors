@@ -23,9 +23,7 @@ class BaseDescriptorTestCase(TestCase):
         cls.admin = User.objects.get(username="admin")
         project_root = Path(__file__).resolve().parents[2]
         fixtures_root = project_root / "tests" / "fixtures" / "pkg"
-        cls.graph_source = (
-            project_root / "arches_he_descriptors" / "tests" / "fixtures" / "pkg" / "graphs" / "resource_models" / "Monument.json"
-        )
+        cls.graph_source = fixtures_root / "graphs" / "resource_models" / "Monument.json"
 
         descriptor_function_source = project_root / "arches_he_descriptors" / "functions" / "arches_he_descriptors.py"
         with captured_stdout():

@@ -13,7 +13,7 @@ from tests.function_tests.graph_fixture import (
 class DescriptorGraphFixtureTests(TestCase):
     def setUp(self):
         project_root = Path(__file__).resolve().parents[2]
-        source = project_root / "arches_he_descriptors/tests/fixtures/pkg/graphs/resource_models/Monument.json"
+        source = project_root / "tests/fixtures/pkg/graphs/resource_models/Monument.json"
         self.source = json.loads(source.read_text())["graph"][0]
         self.details = {
             "functionid": "60000000-0000-0000-0000-000000000003",

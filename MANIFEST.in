@@ -13,7 +13,6 @@ recursive-exclude node_modules *
 recursive-exclude releases *
 recursive-exclude tests *
 recursive-exclude webpack *
-recursive-exclude arches_he_descriptors/tests *
 recursive-exclude arches_he_descriptors/logs *
 recursive-exclude arches_he_descriptors/staticfiles *
 recursive-exclude arches_he_descriptors/uploadedfiles *

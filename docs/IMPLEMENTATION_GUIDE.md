@@ -361,6 +361,9 @@ JSON mapping from `display_name` to a YAML string, matching the current
 
 ### Offline Monument fixtures
 
+All project fixtures are stored under [tests/fixtures](../tests/fixtures/),
+including the [Monument graph](../tests/fixtures/pkg/graphs/resource_models/Monument.json).
+
 The [shared setup](../tests/function_tests/base_test.py) loads CIDOC CRM, an offline
 concept fixture and the photo widget, registers the HE function, and imports and
 publishes a descriptor-only copy of the Arches 6.2 Monument export for Arches 7.6.
