@@ -13,7 +13,7 @@ details = {
     "name": "Arches HE Descriptors",
     "type": "primarydescriptors",
     "modulename": "arches_he_descriptors.py",
-    "description": "Function that provides the primary descriptors for HE resources",
+    "description": "Generates resource display names, descriptions and map popups using graph-specific YAML rules",
     "defaultconfig": {
         "module": "arches_he_descriptors.functions.arches_he_descriptors",
         "class_name": "ArchesHEDescriptors",
