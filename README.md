@@ -244,11 +244,6 @@ python manage.py es index_resources_by_type \
     --clear_index true
 ```
 
-`--clear_index true` clears the selected graph's existing search entries before
-rebuilding them; those resources may temporarily disappear from search.
-Schedule the operation appropriately and monitor its output and server logs.
-It does not request a full-database `reindex_database` operation.
-
 After completion, reopen representative resources and check their stored names,
 descriptions and map popups, then confirm the expected values in search results.
 If output is `Undefined`, correct the configuration and test it again before
