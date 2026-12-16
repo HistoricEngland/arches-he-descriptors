@@ -1,4 +1,5 @@
 import logging
+from arches.app.models.system_settings import settings
 from arches.app.functions.primary_descriptors import AbstractPrimaryDescriptorsFunction
 from django.utils.translation import gettext as _
 from arches_he_descriptors.display_descriptor.service import (
@@ -47,7 +48,7 @@ _DESCRIPTOR_TYPE_MAP = {
 
 class ArchesHEDescriptors(AbstractPrimaryDescriptorsFunction):
     def get_primary_descriptor_from_nodes(self, resource, config, context=None, descriptor=None):
-        language = "en"
+        language = settings.LANGUAGE_CODE
         if isinstance(context, dict) and context.get("language"):
             language = context["language"]
 
