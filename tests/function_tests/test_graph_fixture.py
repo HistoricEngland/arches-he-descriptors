@@ -1,3 +1,18 @@
+"""Tests for descriptor graph fixture preparation.
+
+Run from the project root without Django or a database:
+
+    python -m unittest tests.function_tests.test_graph_fixture
+
+Or use the Django test runner from the project root:
+
+    python manage.py test tests.function_tests.test_graph_fixture --settings=tests.test_settings
+
+When running inside the Docker application container:
+
+    python manage.py test tests.function_tests.test_graph_fixture --settings=tests.test_settings_for_docker
+"""
+
 import json
 from copy import deepcopy
 from pathlib import Path

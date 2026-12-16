@@ -1,3 +1,14 @@
+"""Tests for Monument resource setup and descriptor integration.
+
+Run from the project root:
+
+    python manage.py test tests.function_tests.test_monument_resource_setup --settings=tests.test_settings
+
+When running inside the Docker application container:
+
+    python manage.py test tests.function_tests.test_monument_resource_setup --settings=tests.test_settings_for_docker
+"""
+
 import json
 from copy import deepcopy
 from pathlib import Path

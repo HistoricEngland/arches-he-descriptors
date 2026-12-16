@@ -1,3 +1,14 @@
+"""Tests for descriptor graph integration.
+
+Run from the project root:
+
+    python manage.py test tests.function_tests.test_display_descriptor_graph --settings=tests.test_settings
+
+When running inside the Docker application container:
+
+    python manage.py test tests.function_tests.test_display_descriptor_graph --settings=tests.test_settings_for_docker
+"""
+
 import json
 import uuid
 from pathlib import Path
