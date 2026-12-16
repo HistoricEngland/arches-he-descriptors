@@ -1,9 +1,18 @@
 import json
 import uuid
+from pathlib import Path
+
+import yaml
+
+import arches
+from django.core.management import call_command
+from django.test import TestCase
+from django.test.utils import captured_stdout
 
 from arches.app.models import models
 from arches.app.models.resource import Resource
-from tests.base_test import ArchesTestCase
+from arches.app.utils.data_management.resource_graphs.importer import import_graph
+from arches.app.utils.i18n import LanguageSynchronizer
 
 from arches_he_descriptors.functions.arches_he_descriptors import details
 from arches_he_descriptors.models import DisplayDescriptorGraphConfig
@@ -17,12 +26,17 @@ NAME_NODEGROUP_ID = uuid.UUID("c9b37b7c-17b3-11eb-a708-acde48001122")
 NAME_NODE_ID = uuid.UUID("c9b37b7c-17b3-11eb-a708-acde48001122")
 
 
-class DisplayDescriptorGraphTests(ArchesTestCase):
-    graph_fixtures = ["Resource Test Model"]
-
+class DisplayDescriptorGraphTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
+
+        LanguageSynchronizer.synchronize_settings_with_db(update_published_graphs=False)
+        ontology_source = Path(__file__).resolve().parents[1] / "fixtures" / "pkg" / "ontologies" / "cidoc_crm"
+        graph_source = Path(arches.__file__).resolve().parents[1] / "tests" / "fixtures" / "resource_graphs" / "Resource Test Model.json"
+        with captured_stdout():
+            call_command("load_ontology", source=str(ontology_source), verbosity=0)
+            import_graph(json.loads(graph_source.read_text())["graph"], overwrite_graphs=True)
 
         cls.graph = models.GraphModel.objects.get(pk=GRAPH_ID)
         cls.function, _ = models.Function.objects.update_or_create(
@@ -58,23 +72,26 @@ class DisplayDescriptorGraphTests(ArchesTestCase):
             data={str(NAME_NODE_ID): {"en": {"value": "new chapel", "direction": "ltr"}}},
             sortorder=1,
         )
+        config_data = {
+            "fields": [{"name": "Name"}],
+            "display_descriptor_rules": [
+                {
+                    "rule": [
+                        {
+                            "name": "Name",
+                            "operations": ["first", "trim", "titlecase"],
+                        }
+                    ],
+                    "format": "Historic site: {Name}",
+                }
+            ],
+        }
         DisplayDescriptorGraphConfig.objects.update_or_create(
             graph_id=GRAPH_ID,
             defaults={
                 "yaml_config": json.dumps(
                     {
-                        "fields": [{"name": "Name"}],
-                        "display_descriptor_rules": [
-                            {
-                                "rule": [
-                                    {
-                                        "name": "Name",
-                                        "operations": ["first", "trim", "titlecase"],
-                                    }
-                                ],
-                                "format": "Historic site: {Name}",
-                            }
-                        ],
+                        "display_name": yaml.safe_dump(config_data, sort_keys=False),
                     }
                 )
             },

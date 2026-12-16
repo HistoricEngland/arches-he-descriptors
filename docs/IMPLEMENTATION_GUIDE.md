@@ -287,32 +287,32 @@ This is a statement of current behaviour, not a security audit.
 
 ## Running tests
 
-### App suite
+### Combined function suite
 
 Run inside the application container:
 
 ```bash
-docker exec archeshedescriptors sh -lc 'cd /web_root/arches_he_descriptors && python manage.py test --noinput --verbosity=2 --settings=arches_he_descriptors.tests.settings arches_he_descriptors.tests.test_display_descriptor_operations arches_he_descriptors.tests.test_display_descriptor_engine arches_he_descriptors.tests.test_display_descriptor_service arches_he_descriptors.tests.test_display_descriptor_graph'
+python manage.py test tests.function_tests --settings=tests.test_settings_for_docker
 ```
 
-[App test settings](../arches_he_descriptors/tests/settings.py) expect a sibling
-Arches checkout (`../arches`, mounted at `/web_root/arches`) for core
-`tests.base_test` helpers. Operation and engine tests do not require a database;
-graph regressions require PostgreSQL/PostGIS.
-
-For only operations, use the same command with just
-`arches_he_descriptors.tests.test_display_descriptor_operations`.
-
-### Project function suite
+Or invoke it from the host:
 
 ```bash
 docker exec archeshedescriptors sh -lc 'cd /web_root/arches_he_descriptors && python manage.py test --noinput --verbosity=2 --settings=tests.test_settings_for_docker tests.function_tests'
 ```
 
-This suite uses the project's own `tests` package. Do not combine it with the app
-suite under one settings module: the package can collide with core Arches
-`tests`. Run suites **sequentially**, since their DB-backed tests use the same
-default test database name.
+This discovers all 64 tests: the 35 descriptor tests, 19 Monument resource tests
+and 10 graph fixture/setup tests. All modules live in `tests.function_tests` and
+use the project's own `tests` package. Selecting
+`tests.function_tests.test_monument_resource_setup` still runs only its 19 tests.
+
+For only operations, replace `tests.function_tests` with
+`tests.function_tests.test_display_descriptor_operations`.
+
+The graph regressions read the core Resource Test Model fixture from the Arches
+checkout (`../arches`, mounted at `/web_root/arches`), without importing core
+`tests.base_test`. Operation, engine and service parsing tests do not require a
+database; graph regressions require PostgreSQL/PostGIS.
 
 PostgreSQL/PostGIS and Elasticsearch must be available for the Monument runner,
 which creates/deletes test search indices. The non-Docker
@@ -331,10 +331,10 @@ The current source contains 64 test methods (not counting `subTest` cases):
 
 | Module | Methods |
 | --- | ---: |
-| [Operations](../arches_he_descriptors/tests/test_display_descriptor_operations.py) | 13 |
-| [Engine](../arches_he_descriptors/tests/test_display_descriptor_engine.py) | 13 |
-| [Service](../arches_he_descriptors/tests/test_display_descriptor_service.py) | 6 |
-| [Graph regressions](../arches_he_descriptors/tests/test_display_descriptor_graph.py) | 3 |
+| [Operations](../tests/function_tests/test_display_descriptor_operations.py) | 13 |
+| [Engine](../tests/function_tests/test_display_descriptor_engine.py) | 13 |
+| [Service](../tests/function_tests/test_display_descriptor_service.py) | 6 |
+| [Graph regressions](../tests/function_tests/test_display_descriptor_graph.py) | 3 |
 | [Graph fixture preparation](../tests/function_tests/test_graph_fixture.py) | 7 |
 | [Monument graph setup](../tests/function_tests/test_monument_graph_setup.py) | 3 |
 | [Monument resource/function integration](../tests/function_tests/test_monument_resource_setup.py) | 19 |
@@ -355,20 +355,9 @@ There are no dedicated HTTP endpoint tests for routing, status codes or response
 contracts. The excluded spatial functions and Generate Unique References are not
 tested by the Monument suite.
 
-#### Known stored-config mismatch
-
-The graph regression and Monument resource test setups currently store a flat
-configuration with `json.dumps(config)`. The current section detector treats
-that JSON object as section storage, discards its non-string values and finds
-no `display_name` section. Consequently those stored-config paths cannot render
-the intended descriptor with the current loader.
-
-Use flat **YAML** for legacy display-name configuration, or a JSON mapping from
-`display_name` to a **YAML string**, as described in
-[descriptor sections](./USER_GUIDE.md#descriptor-sections).
-The test inventory above is not evidence that these integration tests currently
-pass. Fixing the test setup or adding loader compatibility is a separate code
-change; this documentation consolidation does not alter runtime behaviour.
+The graph regression and Monument resource test setups store configuration as a
+JSON mapping from `display_name` to a YAML string, matching the current
+[descriptor-section storage format](./USER_GUIDE.md#descriptor-sections).
 
 ### Offline Monument fixtures
 
