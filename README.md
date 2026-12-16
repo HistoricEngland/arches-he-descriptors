@@ -58,7 +58,7 @@ continue with steps 2-9.
 
 The PyPI commands below apply only once `1.0.0` has been published and is
 visible on the [project's release page](https://pypi.org/project/arches-he-descriptors/1.0.0/).
-Until then, use a verified Git revision or local checkout instead.
+Until then, install from Git or a local checkout instead.
 
 Install version `1.0.0` explicitly:
 
@@ -84,16 +84,14 @@ to keep installations reproducible.
 
 #### From Git or a local checkout
 
-For a Git installation, select a branch, tag or preferably a commit you have
-verified:
+To install from the repository's default branch:
 
 ```bash
-python -m pip install "arches-he-descriptors @ git+https://github.com/HistoricEngland/arches-he-descriptors.git@<verified-ref>"
+python -m pip install "arches-he-descriptors @ git+https://github.com/HistoricEngland/arches-he-descriptors.git"
 ```
 
-Replace `<verified-ref>` before running the command. A moving branch is not
-equivalent to a published release. If the host manages dependencies
-in `pyproject.toml`, use this same Git dependency string in its existing
+The default branch may change between installations. If the host manages
+dependencies in `pyproject.toml`, use this same Git dependency string in its existing
 `[project].dependencies` array **instead of** the PyPI version pin.
 
 For a local checkout, install it in editable mode:
