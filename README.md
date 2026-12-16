@@ -240,7 +240,7 @@ Replace `<graph-uuid>` with the resource model's graph UUID, not a resource UUID
 ```bash
 python manage.py es index_resources_by_type \
     --resource_type "<graph-uuid>" \
-    --recalculate-descriptors \
+    --rd \
     --clear_index true
 ```
 
