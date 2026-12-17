@@ -1,7 +1,9 @@
 {
     "project_name": "arches_he_descriptors",
-    "project_name_url_safe": "archeshedescriptors",
+    "project_name_url_safe": "arches-he-descriptors",
+    "project_repo_directory": "arches-he-descriptors",
+    "project_hash": "85680",
     "arches_version": "7.6",
     "arches_repo_organization": "archesproject",
-    "arches_repo_branch": "dev/7.6.x"
+    "arches_repo_branch": "stable/7.6.28"
 }
