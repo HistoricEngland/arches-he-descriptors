@@ -28,7 +28,7 @@ preferred-name selection and a period/type fallback for unnamed monuments.
 ## Requirements
 
 - Python >=3.10, within the versions supported by your Arches release.
-- Arches >=7.6.17, <7.7.0.
+- Arches >=7.6.28, <7.7.0.
 - The database, search services and front-end tooling required by your host
   Arches project.
 
@@ -49,24 +49,24 @@ container. See [Docker integration](#docker-integration) for checkout mounts.
 
 ### 1. Install the package
 
-Choose **one** installation source below. Do not install a PyPI candidate and
+Choose **one** installation source below. Do not install a PyPI release and
 then replace it with a Git dependency unless that switch is intentional.
 Installation does not configure the host project or register the function;
 continue with steps 2-9.
 
 #### From PyPI, after publication
 
-The PyPI commands below apply only once `1.0.0rc1` has been published and is
-visible on the [project's release page](https://pypi.org/project/arches-he-descriptors/1.0.0rc1/).
-Until then, use a verified Git revision or local checkout instead.
+The PyPI commands below apply only once `1.0.0` has been published and is
+visible on the [project's release page](https://pypi.org/project/arches-he-descriptors/1.0.0/).
+Until then, install from Git or a local checkout instead.
 
-Select the release candidate explicitly:
+Install version `1.0.0` explicitly:
 
 ```bash
-python -m pip install arches-he-descriptors==1.0.0rc1
+python -m pip install arches-he-descriptors==1.0.0
 ```
 
-If the host manages dependencies in `pyproject.toml`, add the candidate to its
+If the host manages dependencies in `pyproject.toml`, add the package to its
 existing `[project]` dependencies and use the host's normal installation
 workflow. Preserve every other dependency and its compatible Arches constraint:
 
@@ -74,27 +74,24 @@ workflow. Preserve every other dependency and its compatible Arches constraint:
 [project]
 dependencies = [
     # Keep the host project's existing dependencies here.
-    "arches-he-descriptors==1.0.0rc1",
+    "arches-he-descriptors==1.0.0",
 ]
 ```
 
 Do not add a second `[project]` table or replace the existing dependency array.
-See the [candidate release notes](./releases/1.0.0rc1.md) for changes,
-limitations and publication checks. An unpinned installation normally selects
-stable releases rather than release candidates.
+See the [release notes](./releases/) for changes and limitations. Pin the version
+to keep installations reproducible.
 
 #### From Git or a local checkout
 
-For a Git installation, select a branch, tag or preferably a commit you have
-verified:
+To install from the repository's default branch:
 
 ```bash
-python -m pip install "arches-he-descriptors @ git+https://github.com/HistoricEngland/arches-he-descriptors.git@<verified-ref>"
+python -m pip install "arches-he-descriptors @ git+https://github.com/HistoricEngland/arches-he-descriptors.git"
 ```
 
-Replace `<verified-ref>` before running the command. A moving branch is not
-equivalent to the published release candidate. If the host manages dependencies
-in `pyproject.toml`, use this same Git dependency string in its existing
+The default branch may change between installations. If the host manages
+dependencies in `pyproject.toml`, use this same Git dependency string in its existing
 `[project].dependencies` array **instead of** the PyPI version pin.
 
 For a local checkout, install it in editable mode:
@@ -142,11 +139,8 @@ The registered endpoints are documented in the
 
 ### 4. Run database migrations
 
-Run the following command to apply any database migrations required by this app:
-
-```bash
-python manage.py migrate
-```
+Run the following command to create the configuration table and register the
+**Arches HE Descriptors** function. Existing registrations are preserved:
 
 ### 5. Register the function
 
@@ -172,6 +166,17 @@ python manage.py fn register --source /web_root/arches_he_descriptors/arches_he_
 
 Migrations create the configuration table; they do not register the Arches
 function. Confirm that **Arches HE Descriptors** appears in the function list.
+
+### 5. Verify function registration
+
+```bash
+python manage.py fn list
+```
+
+Confirm that **Arches HE Descriptors** appears in the function list. Manual
+registration is not required. Rolling back the registration migration removes
+the function and its graph assignments. Reapplying the migration registers the
+function again but does not restore those assignments.
 
 
 ### 6. Install and build front-end dependencies
@@ -283,14 +288,12 @@ ARG ARCHES_HE_DESCRIPTORS_PATH=./arches_he_descriptors
 COPY ${ARCHES_HE_DESCRIPTORS_PATH} /web_root/arches_he_descriptors
 RUN pip install -e '/web_root/arches_he_descriptors[dev]'
 ```
-
 For development, the corresponding compose volume is:
 
 ```yaml
 volumes:
   - ../../arches_he_descriptors:/web_root/arches_he_descriptors
 ```
-
 The source path is relative to the compose file. Rebuild the image after changing
 its installation steps, then run migrations and function registration inside the
 host application container as described above.
@@ -303,7 +306,6 @@ mode in an existing development environment:
 ```bash
 python -m pip install -e '/path/to/arches_he_descriptors[dev]'
 ```
-
 Editable mode lets you change Python source without reinstalling after each
 edit. Follow the host's normal process for restarting Python services and
 rebuilding front-end assets.

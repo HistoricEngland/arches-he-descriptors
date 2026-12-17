@@ -7,7 +7,7 @@ define(['jquery',
     'bindings/chosen',
     'templates/views/components/functions/arches-he-descriptors.htm'
 ],
-function($, _, arches, ko, koMapping, FunctionViewModel, chosen, primaryDescriptorsFunctionTemplate) {
+function($, _, arches, ko, koMapping, FunctionViewModel, chosen, archesHEDescriptorsFunctionTemplate) {
     const viewModel = function(params) {    
 
         FunctionViewModel.apply(this, arguments);
@@ -128,7 +128,7 @@ function($, _, arches, ko, koMapping, FunctionViewModel, chosen, primaryDescript
 
     return ko.components.register('views/components/functions/arches-he-descriptors', {
         viewModel: viewModel,
-        template: primaryDescriptorsFunctionTemplate,
+        template: archesHEDescriptorsFunctionTemplate,
     });
 
 });

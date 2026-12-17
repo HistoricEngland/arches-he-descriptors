@@ -1,3 +1,19 @@
+
+"""Tests for descriptor graph fixture preparation.
+
+Run from the project root without Django or a database:
+
+    python -m unittest tests.function_tests.test_graph_fixture
+
+Or use the Django test runner from the project root:
+
+    python manage.py test tests.function_tests.test_graph_fixture --settings=tests.test_settings
+
+When running inside the Docker application container:
+
+    python manage.py test tests.function_tests.test_graph_fixture --settings=tests.test_settings_for_docker
+"""
+
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -13,7 +29,7 @@ from tests.function_tests.graph_fixture import (
 class DescriptorGraphFixtureTests(TestCase):
     def setUp(self):
         project_root = Path(__file__).resolve().parents[2]
-        source = project_root / "arches_he_descriptors/tests/fixtures/pkg/graphs/resource_models/Monument.json"
+        source = project_root / "tests/fixtures/pkg/graphs/resource_models/Monument.json"
         self.source = json.loads(source.read_text())["graph"][0]
         self.details = {
             "functionid": "60000000-0000-0000-0000-000000000003",

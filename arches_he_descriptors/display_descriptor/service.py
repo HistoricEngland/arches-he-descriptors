@@ -3,6 +3,8 @@ import json
 from collections import defaultdict
 from typing import Optional, Dict, Any, List
 from uuid import UUID
+
+from arches.app.models.system_settings import settings
 from .engine import DisplayDescriptorEngine, OperationType
 from .schema import (
     DisplayDescriptorConfig,
@@ -185,7 +187,7 @@ class DisplayDescriptorService:
     def get_resource_data(
         self,
         resource_id: str,
-        language: str = "en",
+        language: str = settings.LANGUAGE_CODE,
         strict_sortorder: bool = False,
         config_data: Optional[Dict[str, Any]] = None,
         return_config: bool = False,
@@ -350,7 +352,7 @@ class DisplayDescriptorService:
     def render_for_resource(
         self,
         resource_id: str,
-        language: str = "en",
+        language: str = settings.LANGUAGE_CODE,
         strict_sortorder: bool = False,
         config_data: Optional[Dict[str, Any]] = None,
         descriptor_type: Optional[str] = None,
@@ -638,8 +640,8 @@ class DisplayDescriptorService:
             if value is not None:
                 return str(value)
 
-        if language != "en":
-            default_localized = descriptors.get("en")
+        if language != settings.LANGUAGE_CODE:
+            default_localized = descriptors.get(settings.LANGUAGE_CODE)
             if isinstance(default_localized, dict):
                 value = default_localized.get(descriptor_type)
                 if value is not None:
@@ -732,7 +734,7 @@ def render_display_descriptor(resource: Dict[str, Any]) -> Optional[str]:
 
 def render_display_descriptor_for_resource(
     resource_id: str,
-    language: str = "en",
+    language: str = settings.LANGUAGE_CODE,
     strict_sortorder: bool = False,
     descriptor_type: Optional[str] = None,
 ) -> Optional[str]:

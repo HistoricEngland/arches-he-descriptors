@@ -1,7 +1,20 @@
+"""Tests for Monument resource setup and descriptor integration.
+
+Run from the project root:
+
+    python manage.py test tests.function_tests.test_monument_resource_setup --settings=tests.test_settings
+
+When running inside the Docker application container:
+
+    python manage.py test tests.function_tests.test_monument_resource_setup --settings=tests.test_settings_for_docker
+"""
+
 import json
 from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
+
+import yaml
 
 from django.db import IntegrityError
 
@@ -61,7 +74,7 @@ class MonumentResourceSetupTests(BaseDescriptorTestCase):
         }
         DisplayDescriptorGraphConfig.objects.create(
             graph_id=cls.monument_graph_id,
-            yaml_config=json.dumps(cls.descriptor_config),
+            yaml_config=json.dumps({"display_name": yaml.safe_dump(cls.descriptor_config, sort_keys=False)}),
         )
 
     def test_resource_and_simple_tiles_are_created(self):
@@ -267,7 +280,11 @@ class MonumentResourceSetupTests(BaseDescriptorTestCase):
             ),
             expected,
         )
-        DisplayDescriptorGraphConfig.objects.filter(graph_id=self.monument_graph_id).update(yaml_config=json.dumps(config))
+
+        DisplayDescriptorGraphConfig.objects.filter(graph_id=self.monument_graph_id).update(
+            yaml_config=json.dumps({"display_name": yaml.safe_dump(config, sort_keys=False)})
+        )
+
         resource = Resource.objects.get(pk=self.fixture.resource.pk)
         resource.save_descriptors(descriptors=("name",))
         saved_resource = models.ResourceInstance.objects.get(pk=resource.pk)
@@ -320,7 +337,11 @@ class MonumentResourceSetupTests(BaseDescriptorTestCase):
             ),
             expected,
         )
-        DisplayDescriptorGraphConfig.objects.filter(graph_id=self.monument_graph_id).update(yaml_config=json.dumps(config))
+
+        DisplayDescriptorGraphConfig.objects.filter(graph_id=self.monument_graph_id).update(
+            yaml_config=json.dumps({"display_name": yaml.safe_dump(config, sort_keys=False)})
+        )
+
         resource = Resource.objects.get(pk=self.fixture.resource.pk)
         resource.save_descriptors(descriptors=("name",))
         saved_resource = models.ResourceInstance.objects.get(pk=resource.pk)

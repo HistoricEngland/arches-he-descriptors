@@ -5,6 +5,7 @@ USER root
 ARG PROJ_NAME=project
 ARG PROJ_REPO_NAME={{project_repo_directory}}
 ARG ARCHES_PATH=./arches
+ARG APP_PATH=./arches_he_descriptors
 ARG DOCKER_PATH=./docker
 
 ## Setting default environment variables

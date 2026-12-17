@@ -11,7 +11,7 @@ maintainers = [{name = "Historic England", email = "donotreply@historicengland.o
 keywords = ["arches", "extension", "django", "heritage", "historic-data"]
 license = {text = "GNU AGPL3"}
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -30,7 +30,7 @@ dependencies = [
     "arches>=7.6.28,<7.7.0",
     "PyYAML>=6.0",
 ]
-version = "1.0.0rc1"
+version = "1.0.0"
 
 [project.urls]
 Homepage = "https://github.com/HistoricEngland/arches-he-descriptors"
