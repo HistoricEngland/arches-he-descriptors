@@ -10,6 +10,10 @@ When running inside the Docker application container:
 """
 
 import json
+from importlib import import_module
+
+from django.apps import apps
+from django.db import connection
 
 from arches.app.models import models
 from arches.app.models.graph import Graph
@@ -62,6 +66,29 @@ class MonumentGraphSetupTests(BaseDescriptorTestCase):
         self.assertEqual(function.modulename, details["modulename"])
         self.assertEqual(function.classname, details["classname"])
         self.assertEqual(function.component, details["component"])
+
+    def test_registration_rollback_removes_function_and_assignments(self):
+        migration = import_module("arches_he_descriptors.migrations.0002_register_arches_he_descriptors")
+        unrelated_function = models.Function.objects.create(name="Unrelated function")
+        unrelated_assignment = models.FunctionXGraph.objects.create(
+            function=unrelated_function,
+            graph_id=self.monument_graph_id,
+        )
+
+        reverse = migration.Migration.operations[0].reverse_code
+        reverse(apps, connection.schema_editor())
+
+        self.assertFalse(models.Function.objects.filter(functionid=details["functionid"]).exists())
+        self.assertFalse(models.FunctionXGraph.objects.filter(function_id=details["functionid"]).exists())
+        self.assertTrue(models.Function.objects.filter(pk=unrelated_function.pk).exists())
+        self.assertTrue(models.FunctionXGraph.objects.filter(pk=unrelated_assignment.pk).exists())
+        self.assertTrue(models.GraphModel.objects.filter(pk=self.monument_graph_id).exists())
+
+        reverse(apps, connection.schema_editor())
+        migration.register_function(apps, connection.schema_editor())
+
+        self.assertTrue(models.Function.objects.filter(functionid=details["functionid"]).exists())
+        self.assertFalse(models.FunctionXGraph.objects.filter(function_id=details["functionid"]).exists())
 
     def test_monument_uses_he_descriptor_function(self):
         assignments = models.FunctionXGraph.objects.filter(

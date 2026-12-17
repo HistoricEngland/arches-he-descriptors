@@ -153,8 +153,9 @@ python manage.py fn list
 ```
 
 Confirm that **Arches HE Descriptors** appears in the function list. Manual
-registration is not required. Rolling back the registration migration leaves
-the function in place to protect existing graph assignments.
+registration is not required. Rolling back the registration migration removes
+the function and its graph assignments. Reapplying the migration registers the
+function again but does not restore those assignments.
 
 
 ### 6. Install and build front-end dependencies

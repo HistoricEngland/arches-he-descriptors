@@ -36,6 +36,11 @@ def register_function(apps, schema_editor):
     )
 
 
+def unregister_function(apps, schema_editor):
+    Function = apps.get_model("models", "Function")
+    Function.objects.using(schema_editor.connection.alias).filter(functionid="60000000-0000-0000-0000-000000000003").delete()
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("arches_he_descriptors", "0001_initial"),
@@ -43,6 +48,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        # Preserve registrations and graph assignments when rolling back.
-        migrations.RunPython(register_function, migrations.RunPython.noop),
+        migrations.RunPython(register_function, unregister_function),
     ]
