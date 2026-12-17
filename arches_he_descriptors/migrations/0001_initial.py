@@ -7,7 +7,9 @@ class Migration(migrations.Migration):
 
     initial = True
 
-    dependencies = []
+    dependencies = [
+        ("models", "8838_descriptors_update"),
+    ]
 
     operations = [
         migrations.CreateModel(
