@@ -1,5 +1,5 @@
 from django import forms
-from django.conf import settings
+arches.app.models.system_settings import settings
 from django.contrib import admin
 import json
 import yaml
