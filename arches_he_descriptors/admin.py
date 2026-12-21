@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.contrib import admin
 import json
 import yaml
@@ -52,10 +53,8 @@ class DisplayDescriptorGraphConfigAdminForm(forms.ModelForm):
                 str(graph.graphid),
                 f"{graph.name} ({graph.graphid})" if graph.name else str(graph.graphid),
             )
-            for graph in GraphModel.objects.filter(
-                isresource=True,
-                ontology_id__isnull=False,
-            )
+            for graph in GraphModel.objects.filter(isresource=True)
+            .exclude(pk=settings.SYSTEM_SETTINGS_RESOURCE_MODEL_ID)
             .order_by("name")
             .only("graphid", "name")
         ]
