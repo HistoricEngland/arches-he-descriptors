@@ -1,21 +1,22 @@
 
 services:
-    archeshedescriptors:
-      container_name: archeshedescriptors
-      image: he/arches_he_descriptors:dev_build
+    arches-he-descriptors-85680:
+      container_name: arches-he-descriptors-85680
+      image: he/arches_he_descriptors-85680:dev_build
       build:
         args:
           - "PROJ_NAME=arches_he_descriptors"
-          - "DOCKER_PATH=./arches_he_descriptors/.ac_arches_he_descriptors/docker"
+          - "PROJ_REPO_NAME=arches-he-descriptors"
+          - "DOCKER_PATH=./arches-he-descriptors/.ac_arches_he_descriptors/docker"
         context: ../..
-        dockerfile: ./arches_he_descriptors/.ac_arches_he_descriptors/Dockerfile
+        dockerfile: ./arches-he-descriptors/.ac_arches_he_descriptors/Dockerfile
       command: run_arches
       volumes:
         - ../../arches:/web_root/arches
-        - ../../arches_he_descriptors:/web_root/arches_he_descriptors
+        - ../../arches-he-descriptors:/web_root/arches_he_descriptors
         - ./docker:/web_root/docker
-        - ../../arches_he_descriptors-package:/web_root/arches_he_descriptors_package
-        - ../../arches_he_descriptors-data:/web_root/arches_he_descriptors_data
+        - ../../arches-he-descriptors-package:/web_root/arches_he_descriptors_package
+        - ../../arches-he-descriptors-data:/web_root/arches_he_descriptors_data
       env_file:
         - ./docker/env_file.env
       ports:
@@ -25,65 +26,65 @@ services:
       tty: true
     
     ## - possible 
-    #archeshedescriptors-bash:
+    #arches-he-descriptors-85680-bash:
     #  profiles:
     #    - livereload
-    #  container_name: archeshedescriptors-bash
+    #  container_name: arches-he-descriptors-85680-bash
     #  image: he/arches_he_descriptors:dev_build
     #  command: ["bash"]
     #  volumes:
     #    - ../../arches:/web_root/arches
-    #    - ../../arches_he_descriptors:/web_root/arches_he_descriptors
+    #    - ../../arches-he-descriptors:/web_root/arches_he_descriptors
     #    - ./docker:/web_root/docker
-    #    - ../../arches_he_descriptors-package:/web_root/arches_he_descriptors_package
-    #    - ../../arches_he_descriptors-data:/web_root/arches_he_descriptors_data
+    #    - ../../arches-he-descriptors-package:/web_root/arches_he_descriptors_package
+    #    - ../../arches-he-descriptors-data:/web_root/arches_he_descriptors_data
     #  env_file:
     #    - ./docker/env_file.env
     #  ports:
     #    - 35729:35729      
     #  depends_on:
-    #      - archeshedescriptors
+    #      - arches-he-descriptors-85680
     #  stdin_open: true
     #  tty: true
 
-    archeshedescriptors-livereload:
+    arches-he-descriptors-85680-livereload:
       profiles:
         - livereload
-      container_name: archeshedescriptors-livereload
-      image: he/arches_he_descriptors:dev_build
+      container_name: arches-he-descriptors-85680-livereload
+      image: he/arches_he_descriptors-85680:dev_build
       command: run_livereload
       volumes:
         - ../../arches:/web_root/arches
-        - ../../arches_he_descriptors:/web_root/arches_he_descriptors
+        - ../../arches-he-descriptors:/web_root/arches_he_descriptors
       env_file:
         - ./docker/env_file.env
       ports:
         - 35729:35729      
       depends_on:
-          - archeshedescriptors
+          - arches-he-descriptors-85680
       stdin_open: true
       tty: true
     
-    archeshedescriptors-webpack:
-      container_name: archeshedescriptors-webpack
-      image: he/arches_he_descriptors:dev_build
+    arches-he-descriptors-85680-webpack:
+      container_name: arches-he-descriptors-85680-webpack
+      image: he/arches_he_descriptors-85680:dev_build
       command: run_webpack
       volumes:
         - ../../arches:/web_root/arches
-        - ../../arches_he_descriptors:/web_root/arches_he_descriptors
+        - ../../arches-he-descriptors:/web_root/arches_he_descriptors
       env_file:
         - ./docker/env_file.env
       ports:
         - 8028:8021
       depends_on:
-          - archeshedescriptors
+          - arches-he-descriptors-85680
       stdin_open: true
       tty: true
 
 networks:
   default:
     external: true
-    name: archeshedescriptors-network
+    name: arches-he-descriptors-85680-network
 
 volumes:
     arches-log:

@@ -44,7 +44,7 @@ class DisplayDescriptorGraphTests(TestCase):
 
         LanguageSynchronizer.synchronize_settings_with_db(update_published_graphs=False)
         ontology_source = Path(__file__).resolve().parents[1] / "fixtures" / "pkg" / "ontologies" / "cidoc_crm"
-        graph_source = Path(arches.__file__).resolve().parents[1] / "tests" / "fixtures" / "resource_graphs" / "Resource Test Model.json"
+        graph_source = Path(__file__).resolve().parents[1] / "fixtures" / "pkg" / "graphs" / "resource_models" / "Resource Test Model.json"
         with captured_stdout():
             call_command("load_ontology", source=str(ontology_source), verbosity=0)
             import_graph(json.loads(graph_source.read_text())["graph"], overwrite_graphs=True)

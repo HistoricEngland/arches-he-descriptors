@@ -1,14 +1,15 @@
 
 services:
-    archeshedescriptors:
-      container_name: archeshedescriptors
+    arches-he-descriptors-85680:
+      container_name: arches-he-descriptors-85680
       image: he/arches_he_descriptors:dev_build
       build:
         args:
           - "PROJ_NAME=arches_he_descriptors"
-          - "DOCKER_PATH=./arches_he_descriptors/.ac_arches_he_descriptors/docker"
+          - "PROJ_REPO_NAME=arches-he-descriptors"
+          - "DOCKER_PATH=./arches-he-descriptors/.ac_arches_he_descriptors/docker"
         context: ../..
-        dockerfile: ./arches_he_descriptors/.ac_arches_he_descriptors/Dockerfile
+        dockerfile: ./arches-he-descriptors/.ac_arches_he_descriptors/Dockerfile
       command: create_project
       volumes:
         - ../..:/web_root
