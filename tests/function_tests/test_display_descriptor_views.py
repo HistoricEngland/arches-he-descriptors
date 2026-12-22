@@ -4,6 +4,10 @@ Run from the project root:
 
     python manage.py test tests.function_tests.test_display_descriptor_views --settings=tests.test_settings
 
+When running inside the Docker application container:
+
+    python manage.py test tests.function_tests.test_display_descriptor_views --settings=tests.test_settings_for_docker
+
 The Arches permission helpers are patched so each test exercises one rule of
 the views' access policy rather than Arches' permission framework itself.
 """
