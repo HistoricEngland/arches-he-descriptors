@@ -153,6 +153,28 @@ All five routes below are registered in
 [urls.py](../arches_he_descriptors/urls.py). They require a trailing slash;
 graph and resource route parameters use Django's UUID converter.
 
+### Access control
+
+A **config author** is a member of the Arches `Graph Editor` group, a superuser,
+or a user granted the `arches_he_descriptors.change_displaydescriptorgraphconfig`
+permission in Django admin. Resource reads use Arches' own resource permissions
+(`user_can_read_resource`), so instance-level permissions are respected.
+
+| Route | Who may call it | CSRF token |
+| --- | --- | --- |
+| `GET /api/display-descriptor/<resource_id>/` | Anyone who can read the resource. With `include_sql` or `include_yaml`, config authors only. | Not needed |
+| `POST /api/display-descriptor/<resource_id>/` | Config authors who can read the resource | Not needed (read-only) |
+| `POST /api/display-descriptor/preview/` | Config authors | Not needed (read-only) |
+| `GET /api/display-descriptor/config/<graph_id>/` | Config authors | Not needed |
+| `PATCH /api/display-descriptor/config/<graph_id>/section/` | Config authors | **Required** |
+| `POST /api/display-descriptor/admin-test/` | Config authors who can read the resource | **Required** |
+
+Arches gives unauthenticated visitors its built-in `anonymous` user, so these
+checks rely on group membership and resource permissions, not on being logged
+in. A refused request returns **403** with an `error` field. A resource that does
+not exist returns **404**. For the CSRF-protected routes, send the value of the
+`csrftoken` cookie in an `X-CSRFToken` header.
+
 ### Resource rendering
 
 `GET|POST /api/display-descriptor/<resource_id>/`
@@ -278,12 +300,13 @@ just HTTP status.
 
 #### Deployment caveats
 
-These views do not themselves enforce login, staff status or object-level
-permissions. The name "admin-test" describes its caller, not an admin-only
-permission check. POST/PATCH views are CSRF-exempt. Host middleware and deployment
-controls must restrict access appropriately, especially section writes and SQL
-diagnostics. `DEBUG=False` disables SQL tracing, not access to the API.
-This is a statement of current behaviour, not a security audit.
+The views enforce the rules in [Access control](#access-control). Membership of
+`Graph Editor` lets a user change how descriptors are generated for every graph,
+and read any field of any resource they can read through the diagnostic routes,
+so grant it accordingly. The rendered descriptor from a plain `GET` can include
+values from cards the caller cannot read, in the same way as the descriptors
+Arches stores and shows in search results. `DEBUG=False` disables SQL tracing;
+it does not change who may call the API.
 
 ## Running tests
 
