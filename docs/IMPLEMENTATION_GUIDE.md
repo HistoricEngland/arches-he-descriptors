@@ -114,16 +114,16 @@ See the configuration guide for the authoritative descriptions of
 [filters and subfield context](./USER_GUIDE.md#filters-and-subfield-context) and
 [operations](./USER_GUIDE.md#operations).
 
-### Parsed-config state
+### Service state
 
-`_config_cache` holds the last config assigned by resource extraction or an
-explicit render. It is not a keyed cache and does not avoid repeated parsing.
-The `load_config_from_yaml/dict/json` methods return parsed configs without
-setting it. `clear_cache()` resets it.
+`DisplayDescriptorService` holds no state between calls: each method works only
+on its arguments and the database. The convenience helpers, used by the Arches
+function and the resource-rendering GET, share a lazily created **global service
+instance**, which is safe across threads and requests for that reason. HTTP
+POST/preview/admin-test paths create their own instances.
 
-The convenience helpers use a lazily created **global service instance**.
-HTTP POST/preview/admin-test paths create their own service instances.
-There is no file cache or automatic cross-request parsed-config memoisation.
+There is no config cache: each render reads its graph's config from the
+database and parses it again.
 
 ## Arches function behaviour
 

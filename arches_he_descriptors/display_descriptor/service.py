@@ -17,10 +17,14 @@ from .schema import (
 
 
 class DisplayDescriptorService:
-    """Service for managing display descriptor configurations and rendering."""
+    """Service for managing display descriptor configurations and rendering.
 
-    def __init__(self):
-        self._config_cache: Optional[DisplayDescriptorConfig] = None
+    The service holds no state between calls: every method works only on its
+    arguments and the database. The module-level instance returned by
+    get_display_descriptor_service() is therefore safe to share across
+    threads and requests. Keep it that way: pass the config a method needs as
+    an argument rather than storing it on the instance.
+    """
 
     def load_config_from_yaml(self, yaml_str: str) -> DisplayDescriptorConfig:
         """Load configuration from a YAML string."""
@@ -164,15 +168,13 @@ class DisplayDescriptorService:
             raise ValueError(f"Invalid display descriptor config for graph {graph_id}: {exc}")
 
     def render_with_config(self, resource: Dict[str, Any], config_data: Dict[str, Any]) -> Optional[str]:
-        """Render with an inline config (bypasses file caching)."""
+        """Render with an inline config dictionary."""
         config = self._parse_config_data(config_data)
-        self._config_cache = config
         engine = DisplayDescriptorEngine(config)
         return engine.render(resource)
 
     def render_with_parsed_config(self, resource: Dict[str, Any], config: DisplayDescriptorConfig) -> Optional[str]:
         """Render with a pre-parsed DisplayDescriptorConfig."""
-        self._config_cache = config
         engine = DisplayDescriptorEngine(config)
         return engine.render(resource)
 
@@ -208,7 +210,6 @@ class DisplayDescriptorService:
         if config is None:
             return ({}, None) if return_config else {}
 
-        self._config_cache = config
         node_map = self._resolve_nodes_for_configured_fields(resource_id, config=config, graph_id=graph_id)
 
         grouped_fields: Dict[str, List[FieldDefinition]] = defaultdict(list)
@@ -375,15 +376,12 @@ class DisplayDescriptorService:
     def _resolve_nodes_for_configured_fields(
         self,
         resource_id: str,
-        config: Optional[DisplayDescriptorConfig] = None,
+        config: DisplayDescriptorConfig,
         graph_id=None,
     ) -> Dict[str, Dict[str, Any]]:
-        """Resolve node metadata for configured fields using the resource's graph."""
+        """Resolve node metadata for the config's fields using the resource's graph."""
         if graph_id is None:
             graph_id = self._get_resource_graph_id(resource_id)
-        config = config or self._config_cache
-        if config is None:
-            return {}
 
         requested_subfield_names = []
         for field in config.fields:
@@ -668,10 +666,6 @@ class DisplayDescriptorService:
         from arches.app.models.models import Value
 
         return {str(row["valueid"]): row["value"] for row in Value.objects.filter(valueid__in=normalized_ids).values("valueid", "value")}
-
-    def clear_cache(self):
-        """Clear cached parsed config."""
-        self._config_cache = None
 
 
 def _validate_operation_type(op_type: str) -> None:

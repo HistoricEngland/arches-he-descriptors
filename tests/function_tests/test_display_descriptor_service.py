@@ -10,10 +10,14 @@ When running inside the Docker application container:
 """
 
 import json
+from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from arches_he_descriptors.display_descriptor.service import DisplayDescriptorService
+from arches_he_descriptors.display_descriptor.service import (
+    DisplayDescriptorService,
+    get_display_descriptor_service,
+)
 
 
 class DisplayDescriptorServiceTests(SimpleTestCase):
@@ -116,3 +120,42 @@ display_descriptor_rules:
                     ]
                 }
             )
+
+
+class ServiceStatelessnessTests(SimpleTestCase):
+    """The shared service instance must hold no per-request state."""
+
+    @staticmethod
+    def config(format_string):
+        return {"fields": ["Name"], "display_descriptor_rules": [{"rule": [{"name": "Name"}], "format": format_string}]}
+
+    def test_no_call_leaves_state_on_the_service(self):
+        service = DisplayDescriptorService()
+        service.render_with_config({"Name": "Old Chapel"}, self.config("{Name}"))
+        service.render_with_parsed_config({"Name": "Old Chapel"}, service.load_config_from_dict(self.config("{Name}")))
+        # Stand in for the graph and node lookups; a config with no fields
+        # then queries no tiles, so no database is needed.
+        with (
+            patch.object(DisplayDescriptorService, "_get_resource_graph_id", return_value="graph"),
+            patch.object(DisplayDescriptorService, "_resolve_nodes_for_configured_fields", return_value={}),
+        ):
+            service.get_resource_data(
+                "resource",
+                config_data={"fields": [], "display_descriptor_rules": [{"format": "Fixed"}]},
+                return_config=True,
+            )
+        self.assertEqual(vars(service), {})
+
+    def test_shared_instance_renders_each_config_independently(self):
+        service = get_display_descriptor_service()
+        resource = {"Name": "Old Chapel"}
+        results = [
+            service.render_with_config(resource, self.config("A: {Name}")),
+            service.render_with_config(resource, self.config("B: {Name}")),
+            service.render_with_parsed_config(resource, service.load_config_from_dict(self.config("A: {Name}"))),
+        ]
+        self.assertEqual(results, ["A: Old Chapel", "B: Old Chapel", "A: Old Chapel"])
+
+    def test_resolving_nodes_requires_a_config(self):
+        with self.assertRaises(TypeError):
+            DisplayDescriptorService()._resolve_nodes_for_configured_fields("resource")
