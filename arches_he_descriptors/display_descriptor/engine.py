@@ -1,4 +1,5 @@
 # from dataclasses import dataclass, field
+import logging
 import re
 import unicodedata
 from numbers import Number
@@ -11,6 +12,8 @@ from .schema import (
     DisplayDescriptorRuleBlock,
     DisplayDescriptorConfig,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class OperationType(str, Enum):
@@ -829,10 +832,14 @@ def execute_rule_block(
             # Guard uses `is not None` so that an empty-string format_when_default: ""
             # still fires (a plain truthiness check would skip it).
             display_value = value if not value_is_missing else ""
-            formatted = rule.format_when_default.format(**{rule.name: display_value})
+            formatted = _format_rule_value(rule.format_when_default, rule.name, display_value)
+            if formatted is None:
+                return None
             context[rule.name] = formatted
         elif not used_default and not value_is_missing and rule.format_when_present is not None:
-            formatted = rule.format_when_present.format(**{rule.name: value})
+            formatted = _format_rule_value(rule.format_when_present, rule.name, value)
+            if formatted is None:
+                return None
             context[rule.name] = formatted
         else:
             context[rule.name] = "" if value is None else value
@@ -841,9 +848,41 @@ def execute_rule_block(
 
     try:
         formatted = block.format.format(**context)
-        formatted = apply_operation_chain(formatted, block.format_operations)
-        return formatted
     except KeyError:
+        # A placeholder whose value is absent (for example a subfield with no
+        # data) fails this block so the next one can be tried.
+        return None
+    except FORMAT_ERRORS as exc:
+        _log_format_error(block.format, exc)
+        return None
+    return apply_operation_chain(formatted, block.format_operations)
+
+
+# Errors str.format can raise for a malformed template: an unknown or
+# positional placeholder, unbalanced braces, a bad conversion or format spec,
+# or attribute/index access on a value.
+FORMAT_ERRORS = (KeyError, IndexError, ValueError, AttributeError, TypeError)
+
+
+def _log_format_error(template: str, exc: Exception) -> None:
+    logger.warning(
+        "Display descriptor format string %r could not be rendered (%s: %s); trying the next rule block",
+        template,
+        type(exc).__name__,
+        exc,
+    )
+
+
+def _format_rule_value(template: str, rule_name: str, value: Any) -> Optional[str]:
+    """Apply a rule's format_when_present/format_when_default template.
+
+    Returns None, failing the block, if the template cannot be rendered. Only
+    the rule's own name is available here, so any error is a config mistake.
+    """
+    try:
+        return template.format(**{rule_name: value})
+    except FORMAT_ERRORS as exc:
+        _log_format_error(template, exc)
         return None
 
 

@@ -17,6 +17,7 @@ from ..display_descriptor.service import (
     render_display_descriptor_for_resource,
     DisplayDescriptorService,
 )
+from .validation import validate_config_data, validate_config_yaml
 from .yaml_transform import DESCRIPTOR_TYPES, extract_yaml_section, merge_yaml_section
 
 # -------------------------------------------------------------------
@@ -139,7 +140,7 @@ def save_display_descriptor_section(request, graph_id):
 
     try:
         normalized = normalize_config_yaml_for_graph(section_yaml, graph_id)
-        yaml.safe_load(normalized)
+        validate_config_yaml(normalized)
         section_yaml = normalized
     except (ValueError, yaml.YAMLError) as exc:
         return JsonResponse({"error": str(exc)}, status=400)
@@ -317,6 +318,8 @@ def get_display_descriptor(request, resource_id):
 
         data = json.loads(request.body) if request.body else {}
         config = data.get("config")
+        if config is not None:
+            validate_config_data(config)
         descriptor_only = _is_descriptor_only(request.GET.get("descriptor_only"))
         yaml_config = None
         yaml_config_source = None
@@ -544,6 +547,8 @@ def test_config_for_resource(request):
                     "error": f"Invalid YAML in config: {str(e)}",
                 }
             )
+
+        validate_config_data(config_dict)
 
         service = DisplayDescriptorService()
 

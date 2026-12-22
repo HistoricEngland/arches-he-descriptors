@@ -193,6 +193,8 @@ default response is:
 {"display_descriptor": "Rendered descriptor or null"}
 ```
 
+An inline `config` is checked as a saved section would be (see
+[format strings](./USER_GUIDE.md#format-strings)); a problem returns 400.
 With `descriptor_only=false`, POST also includes `resource_id` and `input`.
 Rendering does not persist the result to the resource.
 
@@ -241,8 +243,11 @@ is returned. Response keys are `graph_id`, `descriptor_type`, `configured` and
 ```
 
 Both values are required and the YAML must be non-empty. The view normalises
-fields against the graph, validates YAML parsing, and creates/updates the config,
-preserving other sections. Legacy storage is migrated to JSON-section storage.
+fields against the graph, then parses the section as the renderer will and
+checks its operation types and
+[format strings](./USER_GUIDE.md#format-strings); any problem returns 400 and
+nothing is saved. Otherwise it creates/updates the config, preserving other
+sections. Legacy storage is migrated to JSON-section storage.
 It returns `graph_id`, `descriptor_type` and `saved: true`. This is not a
 full rendering validation or a resource descriptor regeneration operation.
 

@@ -15,6 +15,7 @@ from unittest.mock import Mock, patch
 from django.test import RequestFactory, TestCase
 
 from arches_he_descriptors.display_descriptor import views
+from arches_he_descriptors.models import DisplayDescriptorGraphConfig
 
 RESOURCE_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
 GRAPH_ID = uuid.UUID("22222222-2222-4222-8222-222222222222")
@@ -210,3 +211,56 @@ class AdminTestEndpointTests(AccessControlTestCase):
 
     def test_requires_csrf(self):
         self.assertFalse(getattr(views.test_config_for_resource, "csrf_exempt", False))
+
+
+class ConfigValidationEndpointTests(AccessControlTestCase):
+    """Endpoints that accept a config refuse one with a broken format string."""
+
+    BAD_YAML = 'fields:\n  - Name\ndisplay_descriptor_rules:\n  - rule:\n      - name: Name\n    format: "{0} {Name}"\n'
+    GOOD_YAML = 'fields:\n  - Name\ndisplay_descriptor_rules:\n  - rule:\n      - name: Name\n    format: "{Name}"\n'
+
+    def setUp(self):
+        super().setUp()
+        self.patch_permissions(is_author=True, can_read=True)
+        # Normalisation looks fields up in the graph; these tests need no graph.
+        normalize = patch(
+            "arches_he_descriptors.display_descriptor.yaml_transform.normalize_config_yaml_for_graph",
+            side_effect=lambda yaml_config, graph_id: yaml_config,
+        )
+        normalize.start()
+        self.addCleanup(normalize.stop)
+
+    def save_section(self, yaml_config):
+        body = {"descriptor_type": "display_name", "yaml_config": yaml_config}
+        path = f"/api/display-descriptor/config/{GRAPH_ID}/section/"
+        return self.call(views.save_display_descriptor_section, "patch", path, make_user(), body, graph_id=GRAPH_ID)
+
+    def test_save_section_refuses_broken_format_string(self):
+        response = self.save_section(self.BAD_YAML)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("positional placeholder", json.loads(response.content)["error"])
+        self.assertFalse(DisplayDescriptorGraphConfig.objects.filter(graph_id=GRAPH_ID).exists())
+
+    def test_save_section_accepts_valid_config(self):
+        response = self.save_section(self.GOOD_YAML)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(DisplayDescriptorGraphConfig.objects.filter(graph_id=GRAPH_ID).exists())
+
+    def test_resource_post_refuses_broken_inline_config(self):
+        body = {"config": {"fields": ["Name"], "display_descriptor_rules": [{"rule": [{"name": "Name"}], "format": "{0}"}]}}
+        with patch(f"{VIEWS}.DisplayDescriptorService") as service:
+            response = self.call(
+                views.get_display_descriptor, "post", f"/api/display-descriptor/{RESOURCE_ID}/", make_user(), body, resource_id=RESOURCE_ID
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Invalid format string", json.loads(response.content)["error"])
+        service.assert_not_called()
+
+    def test_admin_test_reports_broken_format_string(self):
+        body = {"resource_id": str(RESOURCE_ID), "graph_id": str(GRAPH_ID), "yaml_config": self.BAD_YAML}
+        with patch(f"{VIEWS}.DisplayDescriptorService") as service:
+            response = self.call(views.test_config_for_resource, "post", "/api/display-descriptor/admin-test/", make_user(), body)
+        # admin-test reports config errors as 200 with an error field.
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Invalid format string", json.loads(response.content)["error"])
+        service.assert_not_called()

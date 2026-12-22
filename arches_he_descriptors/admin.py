@@ -6,6 +6,7 @@ import yaml
 from arches.app.models.models import GraphModel
 
 from .models import DisplayDescriptorGraphConfig
+from .display_descriptor.validation import validate_config_yaml
 from .display_descriptor.yaml_transform import (
     normalize_config_yaml_for_graph,
     extract_yaml_section,
@@ -145,6 +146,11 @@ class DisplayDescriptorGraphConfigAdminForm(forms.ModelForm):
             if hasattr(self.data, "_mutable"):
                 self.data._mutable = False
             raise forms.ValidationError(f"Invalid YAML configuration: {str(exc)}")
+
+        try:
+            validate_config_yaml(normalized)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
 
         return normalized
 
