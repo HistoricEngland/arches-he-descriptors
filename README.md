@@ -79,8 +79,7 @@ dependencies = [
 ```
 
 Do not add a second `[project]` table or replace the existing dependency array.
-See the [release notes](./releases/) for changes and limitations. Pin the version
-to keep installations reproducible.
+Pin the version to keep installations reproducible.
 
 #### From Git or a local checkout
 
