@@ -1,6 +1,7 @@
 # from dataclasses import dataclass, field
 import logging
 import re
+import string
 import unicodedata
 from numbers import Number
 from enum import Enum
@@ -847,7 +848,7 @@ def execute_rule_block(
         context.update(subfield_context)
 
     try:
-        formatted = block.format.format(**context)
+        formatted = format_template(block.format, context)
     except KeyError:
         # A placeholder whose value is absent (for example a subfield with no
         # data) fails this block so the next one can be tried.
@@ -858,10 +859,34 @@ def execute_rule_block(
     return apply_operation_chain(formatted, block.format_operations)
 
 
-# Errors str.format can raise for a malformed template: an unknown or
+# Errors formatting can raise for a malformed template: an unknown or
 # positional placeholder, unbalanced braces, a bad conversion or format spec,
-# or attribute/index access on a value.
+# or a refused '.'/'[' placeholder.
 FORMAT_ERRORS = (KeyError, IndexError, ValueError, AttributeError, TypeError)
+
+
+class _PlainNameFormatter(string.Formatter):
+    """str.format syntax, but a placeholder may only name a value.
+
+    str.format resolves "{Name.attr}" and "{Name[key]}" against the value,
+    which lets a format string reach Python object internals such as
+    {Name.__class__}. Python resolves every placeholder through get_field,
+    including nested ones in a format spec, so refusing compound names here
+    covers them all.
+    """
+
+    def get_field(self, field_name, args, kwargs):
+        if "." in field_name or "[" in field_name:
+            raise ValueError(f"placeholder '{{{field_name}}}' uses '.' or '[', which is not supported")
+        return super().get_field(field_name, args, kwargs)
+
+
+_FORMATTER = _PlainNameFormatter()
+
+
+def format_template(template: str, values: Dict[str, Any]) -> str:
+    """Render a descriptor format string with named values only."""
+    return _FORMATTER.vformat(template, (), values)
 
 
 def _log_format_error(template: str, exc: Exception) -> None:
@@ -880,7 +905,7 @@ def _format_rule_value(template: str, rule_name: str, value: Any) -> Optional[st
     the rule's own name is available here, so any error is a config mistake.
     """
     try:
-        return template.format(**{rule_name: value})
+        return format_template(template, {rule_name: value})
     except FORMAT_ERRORS as exc:
         _log_format_error(template, exc)
         return None

@@ -252,9 +252,12 @@ payload may carry keys that are not declared as subfields.
 When rendering, a format string that still cannot be rendered fails only its
 own rule block, and the next block is tried. This can happen with a config saved
 before these checks existed, or with a format spec that does not suit the value,
-such as `{Name:d}` on text. The server log records a warning naming the format
-string. A placeholder whose value is simply absent, such as a subfield with no
-data, also fails the block, but without a warning.
+such as `{Name:d}` on text. Rendering also refuses any placeholder containing
+`.` or `[`, including in configs that were never checked, such as in-memory
+preview payloads, so a format string cannot reach into the value's attributes.
+The server log records a warning naming the format string. A placeholder whose
+value is simply absent, such as a subfield with no data, also fails the block,
+but without a warning.
 
 The Arches function treats blank/no result differently from the engine; see
 [function behaviour](./IMPLEMENTATION_GUIDE.md#arches-function-behaviour).
