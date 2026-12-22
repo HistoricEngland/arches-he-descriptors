@@ -329,8 +329,8 @@ Or invoke it from the host:
 docker exec archeshedescriptors sh -lc 'cd /web_root/arches_he_descriptors && python manage.py test --noinput --verbosity=2 --settings=tests.test_settings_for_docker tests.function_tests'
 ```
 
-This discovers all 64 tests: the 35 descriptor tests, 19 Monument resource tests
-and 10 graph fixture/setup tests. All modules live in `tests.function_tests` and
+This discovers all 135 tests: the 105 descriptor tests, 19 Monument resource
+tests and 11 graph fixture/setup tests. All modules live in `tests.function_tests` and
 use the project's own `tests` package. Selecting
 `tests.function_tests.test_monument_resource_setup` still runs only its 19 tests.
 
@@ -339,8 +339,10 @@ For only operations, replace `tests.function_tests` with
 
 The graph regressions read the core Resource Test Model fixture from the Arches
 checkout (`../arches`, mounted at `/web_root/arches`), without importing core
-`tests.base_test`. Operation, engine and service parsing tests do not require a
-database; graph regressions require PostgreSQL/PostGIS.
+`tests.base_test`. Operation, engine, service parsing, validation and function
+tests do not require a database. HTTP endpoint and admin form tests use only the
+test database's config table, with graph lookups and permission checks patched.
+Graph regressions require PostgreSQL/PostGIS.
 
 PostgreSQL/PostGIS and Elasticsearch must be available for the Monument runner,
 which creates/deletes test search indices. The non-Docker
@@ -355,18 +357,22 @@ python -m unittest tests.function_tests.test_graph_fixture
 
 ### Test inventory and boundaries
 
-The current source contains 64 test methods (not counting `subTest` cases):
+The current source contains 135 test methods (not counting `subTest` cases):
 
 | Module | Methods |
 | --- | ---: |
 | [Operations](../tests/function_tests/test_display_descriptor_operations.py) | 13 |
-| [Engine](../tests/function_tests/test_display_descriptor_engine.py) | 13 |
-| [Service](../tests/function_tests/test_display_descriptor_service.py) | 6 |
+| [Engine](../tests/function_tests/test_display_descriptor_engine.py) | 21 |
+| [Service](../tests/function_tests/test_display_descriptor_service.py) | 9 |
+| [Config validation](../tests/function_tests/test_display_descriptor_validation.py) | 9 |
+| [HTTP endpoints](../tests/function_tests/test_display_descriptor_views.py) | 24 |
+| [Admin form](../tests/function_tests/test_display_descriptor_admin.py) | 15 |
+| [Arches function](../tests/function_tests/test_display_descriptor_function.py) | 11 |
 | [Graph regressions](../tests/function_tests/test_display_descriptor_graph.py) | 3 |
 | [Graph fixture preparation](../tests/function_tests/test_graph_fixture.py) | 7 |
-| [Monument graph setup](../tests/function_tests/test_monument_graph_setup.py) | 3 |
+| [Monument graph setup](../tests/function_tests/test_monument_graph_setup.py) | 4 |
 | [Monument resource/function integration](../tests/function_tests/test_monument_resource_setup.py) | 19 |
-| **Total** | **64** |
+| **Total** | **135** |
 
 This is an inventory, not a measured coverage percentage. Operation tests check
 every `OperationType` against examples and dispatch handlers, plus option,
@@ -379,8 +385,11 @@ function, create tiles and verify stored descriptors. Monument tests exercise na
 transformations. Description priority `Summary|Full|FIRST` is tested through the
 service with inline config, not the function's description path.
 
-There are no dedicated HTTP endpoint tests for routing, status codes or response
-contracts. The excluded spatial functions and Generate Unique References are not
+HTTP endpoint tests cover access control, CSRF protection and config validation
+by calling the views directly; they do not test URL routing or every response
+field. Admin form tests cover section storage, legacy-format conversion and
+validation messages. Function tests cover the `show_prn` switch, descriptor
+section mapping, language selection and the `Undefined` fallback. The excluded spatial functions and Generate Unique References are not
 tested by the Monument suite.
 
 The graph regression and Monument resource test setups store configuration as a
