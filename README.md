@@ -319,7 +319,7 @@ The app and project function suites must run separately and sequentially.
 
 ## License
 
-This project is licensed under the GNU AGPLv3. See the LICENSE file for details.
+This project is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See the LICENSE file for details.
 
 ---
 

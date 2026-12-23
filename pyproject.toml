@@ -9,7 +9,7 @@ readme = "README.md"
 authors = []
 maintainers = [{name = "Historic England", email = "donotreply@historicengland.org.uk"}]
 keywords = ["arches", "extension", "django", "heritage", "historic-data"]
-license = "AGPL-3.0-or-later"
+license = "AGPL-3.0-only"
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Programming Language :: Python",
