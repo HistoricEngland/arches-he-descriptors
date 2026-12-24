@@ -79,8 +79,7 @@ dependencies = [
 ```
 
 Do not add a second `[project]` table or replace the existing dependency array.
-See the [release notes](./releases/) for changes and limitations. Pin the version
-to keep installations reproducible.
+Pin the version to keep installations reproducible.
 
 #### From Git or a local checkout
 
@@ -320,7 +319,7 @@ The app and project function suites must run separately and sequentially.
 
 ## License
 
-This project is licensed under the GNU AGPLv3. See the LICENSE file for details.
+This project is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See the LICENSE file for details.
 
 ---
 

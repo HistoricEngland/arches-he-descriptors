@@ -226,6 +226,39 @@ display_descriptor_rules:
 - An omitted `rule` is equivalent to `rule: []`, useful for unconditional
   fallbacks. An empty rendered string is still a successful engine result.
 
+#### Format strings
+
+`format`, `format_when_present` and `format_when_default` use Python's
+`str.format` syntax with named placeholders such as `{Name}`. Write a literal
+brace as `{{` or `}}`. Format specs such as `{Name:>10}` are allowed.
+
+Saving a section in Django admin, or through the section API, checks every
+format string and refuses the save with a message naming the rule block and the
+problem. It rejects:
+
+- unbalanced braces;
+- positional placeholders such as `{}` or `{0}`;
+- placeholders containing `.` or `[`, such as `{Name.upper}`;
+- nested placeholders in a format spec, such as `{Name:{Width}}`;
+- names that are not available where they are used. A block's `format` can use
+  the block's rule names and the subfields (and subfield aliases) of the fields
+  those rules select. `format_when_present` and `format_when_default` can use
+  only their own rule's name.
+
+The admin **Check** button and an inline `config` sent to the resource rendering
+API are checked in the same way. In-memory preview is not checked, because its
+payload may carry keys that are not declared as subfields.
+
+When rendering, a format string that still cannot be rendered fails only its
+own rule block, and the next block is tried. This can happen with a config saved
+before these checks existed, or with a format spec that does not suit the value,
+such as `{Name:d}` on text. Rendering also refuses any placeholder containing
+`.` or `[`, including in configs that were never checked, such as in-memory
+preview payloads, so a format string cannot reach into the value's attributes.
+The server log records a warning naming the format string. A placeholder whose
+value is simply absent, such as a subfield with no data, also fails the block,
+but without a warning.
+
 The Arches function treats blank/no result differently from the engine; see
 [function behaviour](./IMPLEMENTATION_GUIDE.md#arches-function-behaviour).
 
@@ -260,6 +293,12 @@ priority filter to select one row when the pairing matters.
 Example:
 
 ```yaml
+fields:
+  - name: Monument Name
+    alias: Name
+    subfields:
+      - name: Monument Name Use Type
+        alias: NameUse
 display_descriptor_rules:
   - rule:
       - name: Name
@@ -268,6 +307,9 @@ display_descriptor_rules:
           NameUse: "Primary|FIRST"
     format: "{Name} ({NameUse})"
 ```
+
+`{NameUse}` can be used in the block's format because `NameUse` is declared
+as a subfield of `Name`, a field this block's rules select.
 
 ## Configuration recipes
 
@@ -546,6 +588,8 @@ Input `"  old church  "` produces `"[LISTED] Old Church - Grade I"`.
 | No descriptor from preview or a Python payload | Supply an explicit single-section config; there is no default file or graph lookup for in-memory data |
 | Stored name unchanged | Enable the function's Display Name switch, publish its assignment and regenerate descriptors |
 | `Undefined` from the Arches function | Check that the section exists, output is non-blank, fields resolve and server logs show no rendering errors |
+| Save refused with "Invalid format string" | Fix the placeholder the message names; see [format strings](#format-strings) |
+| A later rule block is used unexpectedly, with a "could not be rendered" warning in the server log | Re-save the section in Django admin to have its format strings checked, then fix what it reports |
 | Missing or ambiguous field | Use the correct graph name; disambiguate parent fields with `nodeid`; use unique subfield names |
 | Subfield/nodegroup error | Parent and subfield must be stored in the same nodegroup |
 | Filters select nothing | Compare exact resolved labels, not concept UUIDs; check spelling, case and pipe-token whitespace |

@@ -114,16 +114,16 @@ See the configuration guide for the authoritative descriptions of
 [filters and subfield context](./USER_GUIDE.md#filters-and-subfield-context) and
 [operations](./USER_GUIDE.md#operations).
 
-### Parsed-config state
+### Service state
 
-`_config_cache` holds the last config assigned by resource extraction or an
-explicit render. It is not a keyed cache and does not avoid repeated parsing.
-The `load_config_from_yaml/dict/json` methods return parsed configs without
-setting it. `clear_cache()` resets it.
+`DisplayDescriptorService` holds no state between calls: each method works only
+on its arguments and the database. The convenience helpers, used by the Arches
+function and the resource-rendering GET, share a lazily created **global service
+instance**, which is safe across threads and requests for that reason. HTTP
+POST/preview/admin-test paths create their own instances.
 
-The convenience helpers use a lazily created **global service instance**.
-HTTP POST/preview/admin-test paths create their own service instances.
-There is no file cache or automatic cross-request parsed-config memoisation.
+There is no config cache: each render reads its graph's config from the
+database and parses it again.
 
 ## Arches function behaviour
 
@@ -153,6 +153,28 @@ All five routes below are registered in
 [urls.py](../arches_he_descriptors/urls.py). They require a trailing slash;
 graph and resource route parameters use Django's UUID converter.
 
+### Access control
+
+A **config author** is a member of the Arches `Graph Editor` group, a superuser,
+or a user granted the `arches_he_descriptors.change_displaydescriptorgraphconfig`
+permission in Django admin. Resource reads use Arches' own resource permissions
+(`user_can_read_resource`), so instance-level permissions are respected.
+
+| Route | Who may call it | CSRF token |
+| --- | --- | --- |
+| `GET /api/display-descriptor/<resource_id>/` | Anyone who can read the resource. With `include_sql` or `include_yaml`, config authors only. | Not needed |
+| `POST /api/display-descriptor/<resource_id>/` | Config authors who can read the resource | Not needed (read-only) |
+| `POST /api/display-descriptor/preview/` | Config authors | Not needed (read-only) |
+| `GET /api/display-descriptor/config/<graph_id>/` | Config authors | Not needed |
+| `PATCH /api/display-descriptor/config/<graph_id>/section/` | Config authors | **Required** |
+| `POST /api/display-descriptor/admin-test/` | Config authors who can read the resource | **Required** |
+
+Arches gives unauthenticated visitors its built-in `anonymous` user, so these
+checks rely on group membership and resource permissions, not on being logged
+in. A refused request returns **403** with an `error` field. A resource that does
+not exist returns **404**. For the CSRF-protected routes, send the value of the
+`csrftoken` cookie in an `X-CSRFToken` header.
+
 ### Resource rendering
 
 `GET|POST /api/display-descriptor/<resource_id>/`
@@ -171,6 +193,8 @@ default response is:
 {"display_descriptor": "Rendered descriptor or null"}
 ```
 
+An inline `config` is checked as a saved section would be (see
+[format strings](./USER_GUIDE.md#format-strings)); a problem returns 400.
 With `descriptor_only=false`, POST also includes `resource_id` and `input`.
 Rendering does not persist the result to the resource.
 
@@ -219,8 +243,11 @@ is returned. Response keys are `graph_id`, `descriptor_type`, `configured` and
 ```
 
 Both values are required and the YAML must be non-empty. The view normalises
-fields against the graph, validates YAML parsing, and creates/updates the config,
-preserving other sections. Legacy storage is migrated to JSON-section storage.
+fields against the graph, then parses the section as the renderer will and
+checks its operation types and
+[format strings](./USER_GUIDE.md#format-strings); any problem returns 400 and
+nothing is saved. Otherwise it creates/updates the config, preserving other
+sections. Legacy storage is migrated to JSON-section storage.
 It returns `graph_id`, `descriptor_type` and `saved: true`. This is not a
 full rendering validation or a resource descriptor regeneration operation.
 
@@ -278,12 +305,13 @@ just HTTP status.
 
 #### Deployment caveats
 
-These views do not themselves enforce login, staff status or object-level
-permissions. The name "admin-test" describes its caller, not an admin-only
-permission check. POST/PATCH views are CSRF-exempt. Host middleware and deployment
-controls must restrict access appropriately, especially section writes and SQL
-diagnostics. `DEBUG=False` disables SQL tracing, not access to the API.
-This is a statement of current behaviour, not a security audit.
+The views enforce the rules in [Access control](#access-control). Membership of
+`Graph Editor` lets a user change how descriptors are generated for every graph,
+and read any field of any resource they can read through the diagnostic routes,
+so grant it accordingly. The rendered descriptor from a plain `GET` can include
+values from cards the caller cannot read, in the same way as the descriptors
+Arches stores and shows in search results. `DEBUG=False` disables SQL tracing;
+it does not change who may call the API.
 
 ## Running tests
 
@@ -301,8 +329,8 @@ Or invoke it from the host:
 docker exec archeshedescriptors sh -lc 'cd /web_root/arches_he_descriptors && python manage.py test --noinput --verbosity=2 --settings=tests.test_settings_for_docker tests.function_tests'
 ```
 
-This discovers all 64 tests: the 35 descriptor tests, 19 Monument resource tests
-and 10 graph fixture/setup tests. All modules live in `tests.function_tests` and
+This discovers all 135 tests: the 105 descriptor tests, 19 Monument resource
+tests and 11 graph fixture/setup tests. All modules live in `tests.function_tests` and
 use the project's own `tests` package. Selecting
 `tests.function_tests.test_monument_resource_setup` still runs only its 19 tests.
 
@@ -311,8 +339,10 @@ For only operations, replace `tests.function_tests` with
 
 The graph regressions read the core Resource Test Model fixture from the Arches
 checkout (`../arches`, mounted at `/web_root/arches`), without importing core
-`tests.base_test`. Operation, engine and service parsing tests do not require a
-database; graph regressions require PostgreSQL/PostGIS.
+`tests.base_test`. Operation, engine, service parsing, validation and function
+tests do not require a database. HTTP endpoint and admin form tests use only the
+test database's config table, with graph lookups and permission checks patched.
+Graph regressions require PostgreSQL/PostGIS.
 
 PostgreSQL/PostGIS and Elasticsearch must be available for the Monument runner,
 which creates/deletes test search indices. The non-Docker
@@ -327,18 +357,22 @@ python -m unittest tests.function_tests.test_graph_fixture
 
 ### Test inventory and boundaries
 
-The current source contains 64 test methods (not counting `subTest` cases):
+The current source contains 135 test methods (not counting `subTest` cases):
 
 | Module | Methods |
 | --- | ---: |
 | [Operations](../tests/function_tests/test_display_descriptor_operations.py) | 13 |
-| [Engine](../tests/function_tests/test_display_descriptor_engine.py) | 13 |
-| [Service](../tests/function_tests/test_display_descriptor_service.py) | 6 |
+| [Engine](../tests/function_tests/test_display_descriptor_engine.py) | 21 |
+| [Service](../tests/function_tests/test_display_descriptor_service.py) | 9 |
+| [Config validation](../tests/function_tests/test_display_descriptor_validation.py) | 9 |
+| [HTTP endpoints](../tests/function_tests/test_display_descriptor_views.py) | 24 |
+| [Admin form](../tests/function_tests/test_display_descriptor_admin.py) | 15 |
+| [Arches function](../tests/function_tests/test_display_descriptor_function.py) | 11 |
 | [Graph regressions](../tests/function_tests/test_display_descriptor_graph.py) | 3 |
 | [Graph fixture preparation](../tests/function_tests/test_graph_fixture.py) | 7 |
-| [Monument graph setup](../tests/function_tests/test_monument_graph_setup.py) | 3 |
+| [Monument graph setup](../tests/function_tests/test_monument_graph_setup.py) | 4 |
 | [Monument resource/function integration](../tests/function_tests/test_monument_resource_setup.py) | 19 |
-| **Total** | **64** |
+| **Total** | **135** |
 
 This is an inventory, not a measured coverage percentage. Operation tests check
 every `OperationType` against examples and dispatch handlers, plus option,
@@ -351,8 +385,11 @@ function, create tiles and verify stored descriptors. Monument tests exercise na
 transformations. Description priority `Summary|Full|FIRST` is tested through the
 service with inline config, not the function's description path.
 
-There are no dedicated HTTP endpoint tests for routing, status codes or response
-contracts. The excluded spatial functions and Generate Unique References are not
+HTTP endpoint tests cover access control, CSRF protection and config validation
+by calling the views directly; they do not test URL routing or every response
+field. Admin form tests cover section storage, legacy-format conversion and
+validation messages. Function tests cover the `show_prn` switch, descriptor
+section mapping, language selection and the `Undefined` fallback. The excluded spatial functions and Generate Unique References are not
 tested by the Monument suite.
 
 The graph regression and Monument resource test setups store configuration as a

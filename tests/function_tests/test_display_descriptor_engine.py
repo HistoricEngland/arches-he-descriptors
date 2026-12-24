@@ -11,7 +11,7 @@ When running inside the Docker application container:
 
 from django.test import SimpleTestCase
 
-from arches_he_descriptors.display_descriptor.engine import DisplayDescriptorEngine
+from arches_he_descriptors.display_descriptor.engine import DisplayDescriptorEngine, format_template
 from arches_he_descriptors.display_descriptor.schema import (
     DisplayDescriptorConfig,
     DisplayDescriptorRuleBlock,
@@ -344,3 +344,110 @@ class DisplayDescriptorEngineTests(SimpleTestCase):
                     ],
                 )
                 self.assertEqual(DisplayDescriptorEngine(config).render(resource), expected)
+
+
+class FormatStringErrorTests(SimpleTestCase):
+    """A broken format string fails only its own block; the next block is tried."""
+
+    ENGINE_LOGGER = "arches_he_descriptors.display_descriptor.engine"
+
+    def render_with_fallback(self, block):
+        config = DisplayDescriptorConfig(
+            fields=[],
+            display_descriptor_rules=[block, DisplayDescriptorRuleBlock(rule=[RuleDefinition(name="Name")], format="Fallback: {Name}")],
+        )
+        return DisplayDescriptorEngine(config).render({"Name": "Old Chapel"})
+
+    def test_malformed_block_format_falls_through_with_warning(self):
+        for template in ("{0} {Name}", "{} {Name}", "{Name", "Name}", "{Name.missing_attribute}", "{Name!x}", "{Name:d}"):
+            with self.subTest(template=template), self.assertLogs(self.ENGINE_LOGGER, level="WARNING") as logs:
+                block = DisplayDescriptorRuleBlock(rule=[RuleDefinition(name="Name")], format=template)
+                self.assertEqual(self.render_with_fallback(block), "Fallback: Old Chapel")
+                self.assertIn(repr(template), logs.output[0])
+
+    def test_malformed_rule_format_falls_through_with_warning(self):
+        cases = [
+            RuleDefinition(name="Name", format_when_present="{Name} {Other}"),
+            RuleDefinition(name="Name", format_when_present="{0}"),
+            RuleDefinition(name="Name", format_when_present="{Name"),
+            RuleDefinition(name="Absent", default="x", format_when_default="{Other}"),
+        ]
+        for rule in cases:
+            with self.subTest(rule=rule), self.assertLogs(self.ENGINE_LOGGER, level="WARNING"):
+                block = DisplayDescriptorRuleBlock(rule=[rule], format="{%s}" % rule.name)
+                self.assertEqual(self.render_with_fallback(block), "Fallback: Old Chapel")
+
+    def test_absent_value_falls_through_without_warning(self):
+        block = DisplayDescriptorRuleBlock(rule=[RuleDefinition(name="Name")], format="{Name} {Missing}")
+        with self.assertNoLogs(self.ENGINE_LOGGER, level="WARNING"):
+            self.assertEqual(self.render_with_fallback(block), "Fallback: Old Chapel")
+
+    def test_render_returns_none_when_every_block_is_malformed(self):
+        config = DisplayDescriptorConfig(
+            fields=[],
+            display_descriptor_rules=[DisplayDescriptorRuleBlock(rule=[], format="{0}")],
+        )
+        with self.assertLogs(self.ENGINE_LOGGER, level="WARNING"):
+            self.assertIsNone(DisplayDescriptorEngine(config).render({}))
+
+    def test_format_operations_still_apply_after_successful_format(self):
+        block = DisplayDescriptorRuleBlock(
+            rule=[RuleDefinition(name="Name")],
+            format="{Name}",
+            format_operations=[Operation(type="uppercase")],
+        )
+        self.assertEqual(self.render_with_fallback(block), "OLD CHAPEL")
+
+
+class PlainNamePlaceholderTests(SimpleTestCase):
+    """Placeholders may only name a value: no attribute or index access."""
+
+    ENGINE_LOGGER = "arches_he_descriptors.display_descriptor.engine"
+
+    def test_attribute_and_index_access_fail_the_block(self):
+        templates = (
+            "{Name.__class__}",
+            "{Name.__class__.__mro__}",
+            "{Name[0]}",
+            "{Name:{Name.__class__}}",
+            "{Name:{Width[0]}}",
+        )
+        for template in templates:
+            with self.subTest(template=template), self.assertLogs(self.ENGINE_LOGGER, level="WARNING") as logs:
+                config = DisplayDescriptorConfig(
+                    fields=[],
+                    display_descriptor_rules=[
+                        DisplayDescriptorRuleBlock(rule=[RuleDefinition(name="Name"), RuleDefinition(name="Width")], format=template),
+                        DisplayDescriptorRuleBlock(rule=[], format="Fallback"),
+                    ],
+                )
+                self.assertEqual(DisplayDescriptorEngine(config).render({"Name": "Old Chapel", "Width": ["5"]}), "Fallback")
+                self.assertIn("uses '.' or '['", logs.output[0])
+
+    def test_attribute_access_in_rule_format_fails_the_block(self):
+        config = DisplayDescriptorConfig(
+            fields=[],
+            display_descriptor_rules=[
+                DisplayDescriptorRuleBlock(rule=[RuleDefinition(name="Name", format_when_present="{Name.__class__}")], format="{Name}"),
+                DisplayDescriptorRuleBlock(rule=[], format="Fallback"),
+            ],
+        )
+        with self.assertLogs(self.ENGINE_LOGGER, level="WARNING"):
+            self.assertEqual(DisplayDescriptorEngine(config).render({"Name": "Old Chapel"}), "Fallback")
+
+    def test_valid_templates_render_exactly_as_str_format(self):
+        values = {"Name": "Old Chapel", "PRN": 42, "Monument Name Use Type": "Primary", "Width": "12"}
+        templates = (
+            "{Name}",
+            "[{PRN}] {Name}",
+            "{Name} ({Monument Name Use Type})",
+            "{{literal}} {Name}",
+            "{Name:>15}|{Name:<15}|{Name:^15}",
+            "{PRN:05d} {PRN:x}",
+            "{Name!r} {Name!s} {Name!a}",
+            "{Name:>{Width}}",
+            "",
+        )
+        for template in templates:
+            with self.subTest(template=template):
+                self.assertEqual(format_template(template, values), template.format(**values))

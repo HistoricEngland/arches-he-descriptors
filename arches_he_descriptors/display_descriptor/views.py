@@ -1,19 +1,75 @@
+import functools
+import json
+from time import perf_counter
+from uuid import UUID
+
+import yaml
+from django.conf import settings
+from django.db import connection
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.db import connection
-from django.conf import settings
+
+from arches.app.utils.permission_backend import group_required, user_can_read_resource
+
 from ..models import DisplayDescriptorGraphConfig
 from ..display_descriptor.service import (
     render_display_descriptor,
     render_display_descriptor_for_resource,
     DisplayDescriptorService,
 )
+from .validation import validate_config_data, validate_config_yaml
 from .yaml_transform import DESCRIPTOR_TYPES, extract_yaml_section, merge_yaml_section
-import json
-import yaml
-from time import perf_counter
+
+# -------------------------------------------------------------------
+# Access control
+#
+# Arches replaces an anonymous visitor with its real "anonymous" user, so
+# request.user.is_authenticated is True for everyone. Access is therefore
+# decided by Arches group membership and resource permissions, never by
+# authentication alone.
+# -------------------------------------------------------------------
+
+CONFIG_AUTHOR_GROUP = "Graph Editor"
+CONFIG_CHANGE_PERMISSION = "arches_he_descriptors.change_displaydescriptorgraphconfig"
 
 
+def _user_can_author_config(user):
+    """Graph Editors (and superusers) may read, write and test descriptor configs.
+
+    A staff user given the config model's change permission in Django admin
+    may too, so the admin page's test button works for them.
+    """
+    return bool(group_required(user, CONFIG_AUTHOR_GROUP) or user.has_perm(CONFIG_CHANGE_PERMISSION))
+
+
+def _forbidden(message="You do not have permission to use this endpoint"):
+    return JsonResponse({"error": message}, status=403)
+
+
+def _resource_read_denied(user, resource_id):
+    """Return an error response if the user cannot read the resource, else None."""
+    permitted = user_can_read_resource(user, resourceid=str(resource_id))
+    if permitted is None:
+        # Arches answers None only when the resource does not exist.
+        return JsonResponse({"error": f"Resource instance not found: {resource_id}"}, status=404)
+    if not permitted:
+        return _forbidden("You do not have permission to read this resource")
+    return None
+
+
+def config_author_required(view):
+    """Reject the request with 403 unless the user may author descriptor configs."""
+
+    @functools.wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not _user_can_author_config(request.user):
+            return _forbidden()
+        return view(request, *args, **kwargs)
+
+    return wrapper
+
+
+@config_author_required
 def get_display_descriptor_graph_config(request, graph_id):
     """Return graph-scoped YAML descriptor configuration for the function editor.
 
@@ -49,12 +105,15 @@ def get_display_descriptor_graph_config(request, graph_id):
     )
 
 
-@csrf_exempt
+@config_author_required
 def save_display_descriptor_section(request, graph_id):
     """Save a single descriptor-type section of the graph YAML config.
 
     Usage: PATCH /api/display-descriptor/config/<graph_id>/section/
     Body: {"descriptor_type": "display_name|display_description|map_popup", "yaml_config": "..."}
+
+    This view changes data, so it is CSRF-protected: send the csrftoken
+    cookie's value in an X-CSRFToken header.
     """
     if request.method != "PATCH":
         return JsonResponse({"error": "Method not allowed"}, status=405)
@@ -81,7 +140,7 @@ def save_display_descriptor_section(request, graph_id):
 
     try:
         normalized = normalize_config_yaml_for_graph(section_yaml, graph_id)
-        yaml.safe_load(normalized)
+        validate_config_yaml(normalized)
         section_yaml = normalized
     except (ValueError, yaml.YAMLError) as exc:
         return JsonResponse({"error": str(exc)}, status=400)
@@ -207,6 +266,11 @@ def get_display_descriptor(request, resource_id):
     - include_sql=true|1|yes|on : include captured SQL statements and timings
     - include_yaml=true|1|yes|on : include resolved YAML config string in response
     - strict_sortorder=true|1|yes|on : fail if mixed null/non-null sortorder exists in a nodegroup
+
+    Access: a plain GET needs read permission on the resource. POST, and GET
+    with include_sql or include_yaml, also need config-author rights, because
+    they can return node data or configuration the reader may not otherwise see.
+    POST is CSRF-exempt because it only reads; it never changes data.
     """
     if request.method not in {"GET", "POST"}:
         return JsonResponse({"error": "Method not allowed"}, status=405)
@@ -217,6 +281,14 @@ def get_display_descriptor(request, resource_id):
         include_yaml = _is_truthy(request.GET.get("include_yaml"))
         strict_sortorder = _is_truthy(request.GET.get("strict_sortorder"))
         descriptor_type = request.GET.get("descriptor_type") or None
+
+        needs_author = request.method == "POST" or include_sql or include_yaml
+        if needs_author and not _user_can_author_config(request.user):
+            return _forbidden()
+        denied = _resource_read_denied(request.user, resource_id)
+        if denied:
+            return denied
+
         _validate_sql_toggle(include_sql)
 
         if descriptor_type and descriptor_type not in DESCRIPTOR_TYPES:
@@ -246,6 +318,8 @@ def get_display_descriptor(request, resource_id):
 
         data = json.loads(request.body) if request.body else {}
         config = data.get("config")
+        if config is not None:
+            validate_config_data(config)
         descriptor_only = _is_descriptor_only(request.GET.get("descriptor_only"))
         yaml_config = None
         yaml_config_source = None
@@ -326,6 +400,7 @@ def get_display_descriptor(request, resource_id):
 
 
 @csrf_exempt
+@config_author_required
 def preview_display_descriptor(request):
     """
     API endpoint to preview display descriptor for test data.
@@ -341,6 +416,9 @@ def preview_display_descriptor(request):
     - default behavior (or descriptor_only=true) returns only {"display_descriptor": "..."}
     - include_sql=true|1|yes|on : include captured SQL statements and timings
     - strict_sortorder=true|1|yes|on : accepted for API consistency (no effect in preview mode)
+
+    Access: config authors only. CSRF-exempt because it only renders the
+    payload it is sent; it never reads or changes stored data.
     """
     if request.method != "POST":
         return JsonResponse({"error": "Method not allowed"}, status=405)
@@ -389,7 +467,7 @@ def preview_display_descriptor(request):
         return JsonResponse({"error": str(e)}, status=500)
 
 
-@csrf_exempt
+@config_author_required
 def test_config_for_resource(request):
     """
     Admin test endpoint to render display descriptor.
@@ -405,6 +483,9 @@ def test_config_for_resource(request):
 
     Returns descriptor-only payload by default, or includes input data when
     descriptor_only=false. SQL metadata is included when include_sql=true.
+
+    Access: config authors who can also read the resource. CSRF-protected;
+    the admin change form sends the token.
     """
     if request.method != "POST":
         return JsonResponse({"error": "Method not allowed"}, status=405)
@@ -424,6 +505,14 @@ def test_config_for_resource(request):
             return JsonResponse({"error": "resource_id is required"}, status=400)
         if not graph_id:
             return JsonResponse({"error": "graph_id is required"}, status=400)
+        try:
+            resource_id = str(UUID(str(resource_id)))
+        except ValueError:
+            return JsonResponse({"error": "resource_id must be a UUID"}, status=400)
+
+        denied = _resource_read_denied(request.user, resource_id)
+        if denied:
+            return denied
 
         # If yaml_config not provided in request, try to fetch from database
         if not yaml_config:
@@ -458,6 +547,8 @@ def test_config_for_resource(request):
                     "error": f"Invalid YAML in config: {str(e)}",
                 }
             )
+
+        validate_config_data(config_dict)
 
         service = DisplayDescriptorService()
 
